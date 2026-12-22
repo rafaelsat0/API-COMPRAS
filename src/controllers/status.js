@@ -1,23 +1,18 @@
 const db = require ('../BANCO/connection')
+const { idValido } = require('../utils/validacoes');
 
 
-// vai validar e normalizar o nome dos status, quero evitar possoveis erros.
+// vai validar e normalizar o nome dos status, quero evitar possiveis erros.
 
-function validarNome(status){
-  if (typeof status !== 'string') {
-    return { erro: "O nome do status é obrigatorio" };
-  } 
+function validarNome(valor){
+    if (typeof valor !== 'string' || !valor.trim()) {
+        return { erro: "O nome do status é obrigatorio" };
+    }
     const nome = valor.trim().toUpperCase();
-     if (nome.length > 50) {
+    if (nome.length > 50) {
         return { erro: 'O nome do status deve ter no máximo 50 caracteres' };
     }
     return { nome };
-}
-
-// Vai validar o ID que vem da URl 
-
-function idValido(id) {
-    return /^[1-9]\d*$/.test(id);
 }
 
 module.exports = {
@@ -40,7 +35,7 @@ module.exports = {
     },
 
 
-   async buscarStatus(req, res) {
+    async buscarStatus(req, res) {
         try {
             const { id } = req.params;
 
@@ -53,14 +48,14 @@ module.exports = {
 
             const [status] = await db.query('SELECT id, nome FROM status WHERE id = ?', [id]);
 
-            if (linha.Length === 0) {
+            if (status.length === 0) {
                 return res.status(404).json({
                     sucesso: false,
                     mensagem: 'Status não pode ser encontrado'
                 });
             }
             return res.status(200).json({
-                sucesso: true, 
+                sucesso: true,
                 mensagem: 'Status encontrado com sucesso',
                 dados: status[0]
             });
@@ -71,14 +66,13 @@ module.exports = {
                 mensagem: 'Erro interno ao buscar status'
             });
         }
-     },
-    
+    },
 
 
-     async cadastrarStatus(req, res) {
+    async cadastrarStatus(req, res) {
         try {
-            const { nome, erro } = validarNome(req.body?.name);
-            
+            const { nome, erro } = validarNome(req.body?.nome);
+
             if (erro) {
                 return res.status(400).json({ sucesso: false, mensagem: erro });
             }
@@ -99,7 +93,7 @@ module.exports = {
             }
             console.error('Erro ao cadastrar status:', error);
             return res.status(500).json({
-                sucesso:  false,
+                sucesso: false,
                 mensagem: 'Erro interno ao cadastrar status'
             });
         }
@@ -108,14 +102,14 @@ module.exports = {
     async editarStatus(req, res) {
         try {
             const { id } = req.params;
-            
+
             if (!idValido(id)) {
                 return res.status(400).json({
                     sucesso: false,
-                    mensagem: 'ID do inválido'
+                    mensagem: 'ID inválido'
                 });
-            } 
-            
+            }
+
             const { nome, erro } = validarNome(req.body?.nome);
 
             if (erro) {
@@ -129,17 +123,17 @@ module.exports = {
                     mensagem: 'Status não encontrado'
                 });
             }
-             return res.status(200).json({
+            return res.status(200).json({
                 sucesso: true,
                 mensagem: 'Status atualizado com sucesso',
-                dados: { id, nome }
+                dados: { id: Number(id), nome }
             });
-          } catch (error) {
-                if (error.code === 'ER_DUP_ENTRY') {
-                    return res.status(409).json({
-                        sucesso: false,
-                        mensagem: 'Ja existe um status com esse nome'
-                    });
+        } catch (error) {
+            if (error.code === 'ER_DUP_ENTRY') {
+                return res.status(409).json({
+                    sucesso: false,
+                    mensagem: 'Ja existe um status com esse nome'
+                });
             }
             console.error('Erro ao editar status:', error);
             return res.status(500).json({
@@ -148,14 +142,24 @@ module.exports = {
             });
         }
     },
-    async deletarStatus(req,res){
-        try{
+
+    async deletarStatus(req, res){
+        try {
             const { id } = req.params;
 
             if (!idValido(id)) {
-                return res.status(404).json({
+                return res.status(400).json({
                     sucesso: false,
                     mensagem: 'ID inválido'
+                });
+            }
+
+            const [resultado] = await db.query('DELETE FROM status WHERE id = ?', [id]);
+
+            if (resultado.affectedRows === 0) {
+                return res.status(404).json({
+                    sucesso: false,
+                    mensagem: 'Status não encontrado'
                 });
             }
 
@@ -172,11 +176,11 @@ module.exports = {
                 });
             }
 
-            console.error('Erro ao deletar status:', status);
-             return res.status(500).json({
+            console.error('Erro ao deletar status:', error);
+            return res.status(500).json({
                 sucesso: false,
                 mensagem: 'Erro interno ao deletar status'
-             });
+            });
         }
     },
 };
